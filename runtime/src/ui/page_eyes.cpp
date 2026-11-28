@@ -12,12 +12,12 @@ namespace {
 
 struct EyeRow {
     const char *label;
-    const char *base;     // The pointer without the signal name.
+    const char *base;     // The pointer without the signal name; nullptr means the squint source's ranges.
     const char *signal;   // The signal name without "Left" or "Right".
 };
 constexpr EyeRow kLidRows[] = {{"Openness", "/pipelines/eye/ranges/", "EyeLid"},
                                {"Widen", "/pipelines/eye/ranges/", "EyeWiden"},
-                               {"Squint", "/sinks/squint/ranges/", "EyeSquint"},
+                               {"Squint", nullptr, "EyeSquint"},
                                {"Dilation", "/pipelines/eye/ranges/", "EyeDilation"}};
 constexpr EyeRow kGazeRows[] = {{"Left / Right", "/pipelines/gaze/ranges/", "EyeX"},
                                 {"Up / Down", "/pipelines/gaze/ranges/", "EyeY"}};
@@ -47,13 +47,16 @@ void DashboardView::render_eyes(Canvas &c, const std::vector<Choice> &choices) {
     const float row_h = 84;
     float y = 206;
     json reset = json::array();
+    // Squint has its own ranges in each source: the eye pipeline for the model, the eyecam_squint sink for eyecam.
+    const char *squint_base = setting("/pipelines/eye/squint_source", "model") == "eyecam" ? "/sinks/squint/ranges/"
+                                                                                           : "/pipelines/eye/ranges/";
     for (size_t i = 0; i < n; i++) {
         const EyeRow &r = rows[i];
         c.fill_rect({kMargin, y + 4, W - 2 * kMargin, row_h - 8}, kCard, 6);
         medium_.draw(c, kMargin + 20, y + row_h / 2 + medium_.cap_height(24) / 2, r.label, 24, kText);
         for (int e = 0; e < 2; e++) {
             const std::string name = std::string(e == 0 ? "Left" : "Right") + r.signal;
-            const std::string ptr = r.base + name;
+            const std::string ptr = (r.base ? r.base : squint_base) + name;
             render_range(c, {col_x[e], y + 8, col_w, row_h - 16}, ptr, "_" + name + "Pre", signed_axis);
             reset.push_back({ptr, signed_axis ? -1 : 0, 1});
         }

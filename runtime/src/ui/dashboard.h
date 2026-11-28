@@ -87,7 +87,7 @@ private:
     // Reads the config, the signals and the preview frame for the Eyes, Squint and Mouth pages.
     PageData read_page_data();
     // The number of signals for each eye.
-    static constexpr int kPerEye = 8;
+    static constexpr int kPerEye = 9;
     std::array<SignalId, 2 * kPerEye> eye_ids_{};
     std::array<EyeReading, 2> drawn_eyes_{};
     uint64_t last_present_ns_ = 0;

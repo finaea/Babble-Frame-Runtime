@@ -11,6 +11,16 @@
 
 namespace babble::ui {
 
+nlohmann::json choice_setting(const Choice &c) {
+    if (c.boolean)
+        return c.value != 0;
+    if (!c.text_values.empty())
+        return c.text_values.at(size_t(c.value));
+    if (c.value == std::trunc(c.value) && std::fabs(c.value) < 1e15)
+        return int64_t(c.value);
+    return c.value;
+}
+
 namespace {
 
 // These colours copy the dark Fluent palette of Baballonia.
@@ -335,8 +345,9 @@ void DashboardView::render_eye(Canvas &c, float x, float y, const char *name, co
             c.fill_rect({bar.x + bar.w / 2 - 1, bar.y - 3, 2, bar.h + 6}, kText);
     };
     meter(y + 83, "Openness", e.lid, e.openness, kAccent, false);
-    meter(y + 156, "Widen", e.lid, e.widen, kAccent, false);
-    meter(y + 229, "Dilation", e.dilation_ok, e.dilation, kViolet, true);
+    meter(y + 135, "Widen", e.lid, e.widen, kAccent, false);
+    meter(y + 187, "Squint", e.squint_ok, e.squint, kAccent, false);
+    meter(y + 239, "Dilation", e.dilation_ok, e.dilation, kViolet, true);
     if (e.raw) {
         char buf[128];
         if (e.cal)

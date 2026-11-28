@@ -106,11 +106,11 @@
       "poll_interval_us": 400,
       "no_frames_timeout_ms": 2000,
       "reopen_backoff_ms": { "min": 5000, "max": 60000 },
+      "search_timeout_s": 15,
       "crop": {
-        "left": [16, 56, 400, 400],
-        "right": [16, 0, 400, 400]
+        "left": [0, 0, 400, 400],
+        "right": [0, 0, 400, 400]
       },
-      "predict_margin_us": 1500,
       "pause_when_absent": true
     },
     "face": {
@@ -153,8 +153,11 @@
       "thread": "infE",
       "model": "eye_kit_stage1_fp16.pte",
       "pupil_model": "eye_kit_stage2_fp16.pte",
-      "pupil_crop_px": 128,
+      "pupil_crop_px": 0,
+      "kit_history_lags": [0.1, 0.25],
       "kit_widen_gain": 0.8,
+      "kit_squint_gain": 1.0,
+      "squint_min_s": 0,
       "openness_source": "model",
       "update_hz": 90,
       "pupil_gain": 2.0,
@@ -177,10 +180,13 @@
       "babble_swap": false,
       "combine_widen": true,
       "combine_dilation": true,
+      "combine_squint": true,
+      "squint_source": "model",
       "blink_hold_ms": 0,
       "ranges": {
         "LeftEyeLid": [0, 1], "RightEyeLid": [0, 1],
         "LeftEyeWiden": [0, 1], "RightEyeWiden": [0, 1],
+        "LeftEyeSquint": [0, 1], "RightEyeSquint": [0, 1],
         "LeftEyeDilation": [0, 1], "RightEyeDilation": [0, 1]
       }
     },
@@ -307,7 +313,7 @@
       "type": "eyecam_squint",
       "enabled": true,
       "thread": "squint",
-      "active": true,
+      "active": false,
       "max_hz": 45,
       "calib_file": "eyecam_calib.json",
       "import_from": "~/.config/eyecam/calib.json",
@@ -442,10 +448,12 @@
         "labels": ["Off", "50", "100", "150"]
       },
       {
-        "id": "/sinks/squint/active",
+        "id": "/pipelines/eye/squint_source",
         "page": "squint",
-        "label": "Squint",
-        "hint": "Squint from eyecam's engine on the eye cameras. Needs the squint calibration once."
+        "label": "Squint Source",
+        "hint": "Babble model uses the eye model's own squint. Eyecam runs eyecam's engine, which needs the calibration above once.",
+        "options": ["model", "eyecam"],
+        "labels": ["Babble model", "Eyecam"]
       },
       {
         "id": "/pipelines/eye/openness_source",
@@ -474,6 +482,12 @@
         "page": "eye_modifiers",
         "label": "Combine Pupil Dilation",
         "hint": "Both eyes get the average pupil dilation of the two eyes."
+      },
+      {
+        "id": "/pipelines/eye/combine_squint",
+        "page": "eye_modifiers",
+        "label": "Combine Eye Squint",
+        "hint": "Both eyes get the average Squint of the two eyes."
       },
       {
         "id": "/sinks/camera_stream/active",

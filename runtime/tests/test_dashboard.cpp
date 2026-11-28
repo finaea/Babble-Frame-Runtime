@@ -372,22 +372,31 @@ TEST_CASE("the eye panel places gaze and fills labelled output meters") {
     CHECK_FALSE(is(px(meter_right - 10, 249), 0x0073cf));
     CHECK(is(px(meter_left + 10, 249), 0x0073cf));
 
-    CHECK_FALSE(is(px(meter_left + 10, 322), 0x0073cf));
+    CHECK_FALSE(is(px(meter_left + 10, 301), 0x0073cf));
     s.eyes[0].openness = 1.0;
     s.eyes[0].widen = 0.5;
     view.render(c, s, rates(), std::nullopt);
-    CHECK(is(px(meter_left + 10, 322), 0x0073cf));
-    CHECK_FALSE(is(px(meter_right - 10, 322), 0x0073cf));
+    CHECK(is(px(meter_left + 10, 301), 0x0073cf));
+    CHECK_FALSE(is(px(meter_right - 10, 301), 0x0073cf));
+
+    // Squint shows "No data" without an EyeSquint head, and fills when the model sends it.
+    s.eyes[0].squint = 0.5;
+    view.render(c, s, rates(), std::nullopt);
+    CHECK_FALSE(is(px(meter_left + 10, 353), 0x0073cf));
+    s.eyes[0].squint_ok = true;
+    view.render(c, s, rates(), std::nullopt);
+    CHECK(is(px(meter_left + 10, 353), 0x0073cf));
+    CHECK_FALSE(is(px(meter_right - 10, 353), 0x0073cf));
 
     // The view hides dilation until its baseline is ready, but the 50% baseline tick stays visible.
     s.eyes[0].dilation = 0.8;
     view.render(c, s, rates(), std::nullopt);
-    CHECK_FALSE(is(px(480, 395), 0xa78bfa));
-    CHECK(is(px(422, 395), 0xffffff));
+    CHECK_FALSE(is(px(480, 405), 0xa78bfa));
+    CHECK(is(px(422, 405), 0xffffff));
     s.eyes[0].dilation_ok = true;
     view.render(c, s, rates(), std::nullopt);
-    CHECK(is(px(480, 395), 0xa78bfa));
-    CHECK_FALSE(is(px(meter_right - 10, 395), 0xa78bfa));
+    CHECK(is(px(480, 405), 0xa78bfa));
+    CHECK_FALSE(is(px(meter_right - 10, 405), 0xa78bfa));
 
     // Readings out of range never go outside a meter or plot.
     s.eyes[0].yaw_deg = 90;
@@ -398,8 +407,8 @@ TEST_CASE("the eye panel places gaze and fills labelled output meters") {
     CHECK(is(px(cx + half, cy), 0x0073cf));
     CHECK(is(px(meter_right - 10, 249), 0x0073cf));
     CHECK_FALSE(is(px(meter_right + 2, 249), 0x0073cf));
-    CHECK_FALSE(is(px(meter_left + 10, 322), 0x0073cf));
-    CHECK_FALSE(is(px(meter_left + 10, 395), 0xa78bfa));
+    CHECK_FALSE(is(px(meter_left + 10, 301), 0x0073cf));
+    CHECK_FALSE(is(px(meter_left + 10, 405), 0xa78bfa));
 }
 
 TEST_CASE("the logo becomes the tab thumbnail, with a badge fallback") {
@@ -942,4 +951,24 @@ TEST_CASE("the Image tab: slider drag sends the tilt, Reset sends only what diff
     DashboardView none;
     open(none, {{"gain", 1.0}, {"tilt_deg", 0}});
     CHECK(none.click(reset).changes.empty());
+}
+
+TEST_CASE("a choice sends whole numbers as integers, so integer-only settings accept them") {
+    Choice level{"/pipelines/gaze/smoothing", "Gaze Smoothing", "", "", {0, 1, 2, 3}};
+    level.value = 2;
+    const nlohmann::json v = choice_setting(level);
+    CHECK(v.is_number_integer());
+    CHECK(v == 2);
+    level.value = 0.5;
+    CHECK(choice_setting(level).is_number_float());
+
+    Choice on{"/dashboard/enabled", "", "", "", {0, 1}};
+    on.boolean = true;
+    on.value = 1;
+    CHECK(choice_setting(on) == true);
+
+    Choice text{"/pipelines/gaze/gaze_source", "", "", "", {0, 1}};
+    text.text_values = {"independent", "combined"};
+    text.value = 1;
+    CHECK(choice_setting(text) == "combined");
 }

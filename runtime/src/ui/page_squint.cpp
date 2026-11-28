@@ -1,4 +1,4 @@
-// The Squint calibration page: the status of eyecam's engine, the guided routine and its result.
+// The Squint page: the squint source, and for eyecam the status of its engine, the guided routine and its result.
 #include "ui/dashboard_view.h"
 
 #include "ui/style.h"
@@ -32,7 +32,7 @@ constexpr const char *kFail[] = {"", "Not enough usable frames. Keep the headset
 
 void DashboardView::render_squint(Canvas &c, const std::vector<Choice> &choices) {
     const float W = float(c.width());
-    render_back(c, "Squint Calibration");
+    render_back(c, "Squint");
     const auto state = signal("_SquintCalState", true);
     const int st = state ? int(std::lround(*state)) : -1;
 
@@ -54,7 +54,9 @@ void DashboardView::render_squint(Canvas &c, const std::vector<Choice> &choices)
         return;
     }
 
-    const bool running = st >= 0;
+    // The inactive eyecam sink still sends its status, so only show it, and its Start button, for the Eyecam source.
+    const bool eyecam = setting("/pipelines/eye/squint_source", "model") == "eyecam";
+    const bool running = eyecam && st >= 0;
     const bool ready = signal("_SquintReady", true).value_or(0) > 0.5f;
     const bool calibrated = signal("_SquintCalibrated", true).value_or(0) > 0.5f;
     const bool imported = signal("_SquintCalImported", true).value_or(0) > 0.5f;
@@ -72,7 +74,7 @@ void DashboardView::render_squint(Canvas &c, const std::vector<Choice> &choices)
 
     // Calibration: the Start button is on this row.
     {
-        const std::string detail = !running   ? "The squint engine isn't running. Turn Squint on below."
+        const std::string detail = !running   ? "Eyecam's engine is off. Set Squint Source to Eyecam below to use it."
                                    : imported ? "Imported from eyecam. Redo it once here for the best result."
                                    : calibrated ? "Calibrated. Redo it if squint looks too weak or too strong."
                                                 : "Not calibrated yet. Squint needs this once.";
@@ -87,7 +89,7 @@ void DashboardView::render_squint(Canvas &c, const std::vector<Choice> &choices)
                                          : "Learning the relaxed levels of this wear. Wear the headset for about 30 s.";
         row("Engine", detail, ready ? kGreen : kAmber)(W - kMargin);
     }
-    if (st == 3 || st == 4) {   // The result of the last run in this session.
+    if (eyecam && (st == 3 || st == 4)) {   // The result of the last run in this session.
         std::string detail;
         if (st == 3) {
             char buf[96];

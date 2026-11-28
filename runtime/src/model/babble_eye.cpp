@@ -25,9 +25,13 @@ bool BabbleEye::init() {
         return false;
     }
     kit_ = std::make_unique<EyeKit>();
-    if (!kit_->load(model_path("model"), model_path("pupil_model"), cfg_.value("pupil_crop_px", 128u)))
+    std::vector<double> lags = cfg_.value("kit_history_lags", std::vector<double>{0.1, 0.25});
+    if (!kit_->load(model_path("model"), model_path("pupil_model"), cfg_.value("pupil_crop_px", 0u), lags))
         return false;
     widen_gain_ = cfg_.value("kit_widen_gain", widen_gain_);
+    squint_gain_ = std::max(0.01, cfg_.value("kit_squint_gain", squint_gain_));
+    for (auto &m : squint_min_)
+        m = eye::WindowMin(uint64_t(std::max(0.0, cfg_.value("squint_min_s", 0.0)) * 1e9));
     const std::string p = "pipe." + name_ + ".";
     deps_.stats.add(p + "pupil_preprocess", &pupil_preprocess_);
     deps_.stats.add(p + "pupil_inference", &pupil_inference_);
@@ -48,6 +52,7 @@ bool BabbleEye::init() {
     babble_swap_ = cfg_.value("babble_swap", false);
     combine_widen_ = cfg_.value("combine_widen", true);
     combine_dilation_ = cfg_.value("combine_dilation", true);
+    combine_squint_ = cfg_.value("combine_squint", true);
     // The eyes use their own One Euro filters, which are tuned apart from the mouth filters.
     lid_filter_ = one_euro_params(cfg_.value("one_euro", nlohmann::json::object()), eye::kLidOneEuro);
     // The eye kit gives the pupil in mm, so its filter and rate limit are in mm.
@@ -71,9 +76,17 @@ bool BabbleEye::init() {
         left_pre_ids_[k] = deps_.state.add_signal(std::string("_LeftEye") + names[k] + "Pre");
         right_pre_ids_[k] = deps_.state.add_signal(std::string("_RightEye") + names[k] + "Pre");
     }
-    for (const char *key : {"blink_hold_ms", "ranges"})
+    if (kit_->has_squint()) {
+        squint_ids_[0] = deps_.state.add_signal("LeftEyeSquint");
+        squint_ids_[1] = deps_.state.add_signal("RightEyeSquint");
+        squint_pre_ids_[0] = deps_.state.add_signal("_LeftEyeSquintPre");
+        squint_pre_ids_[1] = deps_.state.add_signal("_RightEyeSquintPre");
+    }
+    for (const char *key : {"blink_hold_ms", "ranges", "squint_source"})
         if (cfg_.contains(key) && !set_eye_option(key, cfg_[key]))
             LOG.warn("pipeline %s: ignoring %s = %s", name_.c_str(), key, cfg_[key].dump().c_str());
+    if (model_squint_ && !kit_->has_squint())
+        LOG.warn("pipeline %s: squint_source is model, but this eye model has no Squint head", name_.c_str());
     // The lid value before calibration is for the debug overlay.
     left_raw_id_ = deps_.state.add_signal("_LeftEyeLidRaw");
     right_raw_id_ = deps_.state.add_signal("_RightEyeLidRaw");
@@ -86,10 +99,11 @@ bool BabbleEye::init() {
     mm_ids_[1] = deps_.state.add_signal("_RightEyePupilMm");
 
     flip_.resize(400 * 400);
-    LOG.info("pipeline %s: eye kit, lid + pupil centre (%u px)%s and pupil mm from a %u px crop (%u px), %s, on %s, "
+    LOG.info("pipeline %s: eye kit, lid + pupil centre (%u px)%s%s and pupil mm from a %u px crop (%u px), %s, on %s, "
              "filters tuned at %.0f updates/s",
              name_.c_str(), kit_->res(), !kit_->has_widen() ? "" : widen_gain_ > 0 ? " + Widen head" : " (Widen head off)",
-             cfg_.value("pupil_crop_px", 128u), kit_->crop_res(), kit_->fp16() ? "fp16" : "fp32", source_.c_str(), hz);
+             kit_->has_squint() ? kit_->has_history() ? " + Squint head + history" : " + Squint head" : "",
+             kit_->crop_px(), kit_->crop_res(), kit_->fp16() ? "fp16" : "fp32", source_.c_str(), hz);
     return true;
 }
 
@@ -110,6 +124,10 @@ void BabbleEye::start_session() {
             lid_euro_[e].emplace(1, *lid_filter_);
         blink_hold_[e].reset();
     }
+    for (auto &m : squint_min_)
+        m.reset();
+    if (kit_)
+        kit_->reset_history();
     set_pupil_windows();
     last_capture_ns_ = 0;
     update_rate_.restart();   // The gap before this session is not an update interval.
@@ -161,12 +179,25 @@ bool BabbleEye::set_eye_option(const std::string &key, const nlohmann::json &val
         blink_hold_ms_ = value.get<double>();
         return true;
     }
+    if (key == "squint_source") {
+        // "model" sends the eye model's Squint head; "eyecam" leaves Squint to the eyecam_squint sink.
+        if (!value.is_string() || (value != "model" && value != "eyecam"))
+            return false;
+        const bool model = value == "model";
+        if (model != model_squint_.exchange(model))
+            LOG.info("pipeline %s: squint from %s", name_.c_str(), model ? "the eye model" : "eyecam");
+        return true;
+    }
     const char *names[3] = {"Lid", "Widen", "Dilation"};
     auto set_range = [&](const std::string &signal, const nlohmann::json &v) {
-        for (int side = 0; side < 2; side++)
+        for (int side = 0; side < 2; side++) {
+            const std::string eye = side == 0 ? "LeftEye" : "RightEye";
             for (int k = 0; k < 3; k++)
-                if (signal == std::string(side == 0 ? "LeftEye" : "RightEye") + names[k])
+                if (signal == eye + names[k])
                     return ManualRange::parse(v, &ranges_[side][k]);
+            if (signal == eye + "Squint")
+                return ManualRange::parse(v, &squint_ranges_[side]);
+        }
         return false;
     };
     std::lock_guard<std::mutex> lock(range_mutex_);
@@ -180,10 +211,10 @@ bool BabbleEye::set_eye_option(const std::string &key, const nlohmann::json &val
 }
 
 bool BabbleEye::set_option(const std::string &key, const nlohmann::json &value) {
-    if (key == "blink_hold_ms" || key.starts_with("ranges"))
+    if (key == "blink_hold_ms" || key.starts_with("ranges") || key == "squint_source")
         return set_eye_option(key, value);
-    if ((key == "combine_widen" || key == "combine_dilation") && value.is_boolean()) {
-        auto &flag = key == "combine_widen" ? combine_widen_ : combine_dilation_;
+    if ((key == "combine_widen" || key == "combine_dilation" || key == "combine_squint") && value.is_boolean()) {
+        auto &flag = key == "combine_widen" ? combine_widen_ : key == "combine_dilation" ? combine_dilation_ : combine_squint_;
         if (value.get<bool>() != flag.exchange(value.get<bool>()))
             LOG.info("pipeline %s: %s %s", name_.c_str(), key.c_str(), value.get<bool>() ? "on" : "off");
         return true;
@@ -212,8 +243,12 @@ void BabbleEye::update_eye_server_want() {
 
 std::vector<std::pair<SignalId, Signal>> BabbleEye::neutral(uint64_t now) const {
     // Send open, relaxed eyes (the VRCFT defaults) and keep the last dilation value.
-    return {{left_ids_[0], {1.0f, 0.0f, now}}, {left_ids_[1], {0.0f, 0.0f, now}},
-            {right_ids_[0], {1.0f, 0.0f, now}}, {right_ids_[1], {0.0f, 0.0f, now}}};
+    std::vector<std::pair<SignalId, Signal>> out = {{left_ids_[0], {1.0f, 0.0f, now}}, {left_ids_[1], {0.0f, 0.0f, now}},
+                                                    {right_ids_[0], {1.0f, 0.0f, now}}, {right_ids_[1], {0.0f, 0.0f, now}}};
+    if (kit_ && kit_->has_squint() && model_squint_.load(std::memory_order_relaxed))
+        for (SignalId id : squint_ids_)
+            out.push_back({id, {0.0f, 0.0f, now}});
+    return out;
 }
 
 std::array<img::View, 2> BabbleEye::canonical(const StereoFrame &sf) {
@@ -263,7 +298,7 @@ void BabbleEye::process(const StereoFrame &sf) {
     EyeKit::Timing kt;
     const uint64_t t0 = mono_ns();
     const auto views = canonical(sf);
-    if (!kit_->run(views, kr, &kt))
+    if (!kit_->run(views, kr, sf.capture_ns, &kt))
         return;
     preprocess_.add(mono_ns() - t0 - kt.infer1 - kt.prep2 - kt.infer2);   // The flip and the stage 1 resize.
     inference_.add(kt.infer1);
@@ -281,6 +316,10 @@ void BabbleEye::process(const StereoFrame &sf) {
         else
             native_fallback_.add();
     }
+    double squint[2] = {0, 0};
+    if (kit_->has_squint())
+        for (int e = 0; e < 2; e++)
+            squint[e] = squint_min_[e].update(sf.capture_ns, std::clamp(kr.squint[e] / squint_gain_, 0.0, 1.0));
     double o[2], lid_out[2], widen[2];
     std::optional<double> dil[2];
     for (int e = 0; e < 2; e++) {
@@ -311,6 +350,8 @@ void BabbleEye::process(const StereoFrame &sf) {
         dil[e] = eye::dilation(r, pupil_gain_);
         shown_mm[e] = r.px;
     }
+    if (combine_squint_.load(std::memory_order_relaxed))
+        squint[0] = squint[1] = (squint[0] + squint[1]) / 2;
     if (combine_widen_.load(std::memory_order_relaxed))
         widen[0] = widen[1] = (widen[0] + widen[1]) / 2;
     if (combine_dilation_.load(std::memory_order_relaxed)) {
@@ -326,9 +367,11 @@ void BabbleEye::process(const StereoFrame &sf) {
     // The module sides follow the avatar, so by default "Left" is view 3 and "Right" is view 2.
     const int left = babble_swap_ ? 0 : 1, right = babble_swap_ ? 1 : 0;
     std::array<std::array<ManualRange, 3>, 2> ranges;
+    std::array<ManualRange, 2> squint_ranges;
     {
         std::lock_guard<std::mutex> lock(range_mutex_);
         ranges = ranges_;
+        squint_ranges = squint_ranges_;
     }
     std::vector<std::pair<SignalId, Signal>> updates;
     auto emit = [&](const std::array<SignalId, 3> &ids, const std::array<SignalId, 3> &pre_ids,
@@ -344,6 +387,15 @@ void BabbleEye::process(const StereoFrame &sf) {
     };
     emit(left_ids_, left_pre_ids_, ranges[0], left);
     emit(right_ids_, right_pre_ids_, ranges[1], right);
+    // With squint_source "eyecam" the eyecam_squint sink sends these same signals, so the model stays quiet.
+    if (kit_->has_squint() && model_squint_.load(std::memory_order_relaxed)) {
+        const int side[2] = {left, right};
+        for (int k = 0; k < 2; k++) {
+            const float v = float(squint[side[k]]);
+            updates.emplace_back(squint_pre_ids_[k], Signal{v, 1.0f, sf.capture_ns});
+            updates.emplace_back(squint_ids_[k], Signal{squint_ranges[k].apply(v), 1.0f, sf.capture_ns});
+        }
+    }
     updates.emplace_back(left_raw_id_, Signal{float(lid[left]), 1.0f, sf.capture_ns});
     updates.emplace_back(right_raw_id_, Signal{float(lid[right]), 1.0f, sf.capture_ns});
     if (shown_mm[left])
