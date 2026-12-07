@@ -13,19 +13,23 @@ so a problem in the runtime never affects SteamVR.
 ## About this fork
 
 This is a fork of [Project-Babble/Babble-Frame-Runtime](https://github.com/Project-Babble/Babble-Frame-Runtime), currently
-based on Babble's V1.2 Release. It keeps Babble's models and outputs, and adds:
+based on Babble's V1.4 Release. It keeps Babble's models and outputs and adds the following features.
 
-- **Squint** from eyecam's live engine (sasaken1102r/frameeyeosc, MIT, in `third_party/eyecam`), run on the runtime's
-  own eye frames, with eyecam's guided squint calibration on the Babble tab. An existing `~/.config/eyecam/calib.json`
-  is imported on first start.
-- **Gaze smoothing** from frameeyeosc (One Euro filter, deadzone, gaze held while the eyes are shut), in four levels:
-  Off (Valve's raw gaze), Low (the default), Medium and High.
+- **Squint** uses the Babble eye model by default, with manual minimum and maximum values on the Eyes page.
+  Squint Source on the Squint page can switch to Eyecam, which runs eyecam's live engine (sasaken1102r/frameeyeosc,
+  MIT, in `third_party/eyecam`) on the runtime's own eye frames. Eyecam has a guided calibration and imports an existing
+  `~/.config/eyecam/calib.json` on first start. Only the selected source sends squint. With Eyecam, squint starts after
+  about 30 seconds of wear each time the headset goes on.
+- **Gaze smoothing** uses frameeyeosc's One Euro filter with a deadzone and holds gaze while the eyes are shut.
+  The levels are Off (Valve's raw gaze), Low (the default), Medium and High. Babble's V1.4 Release uses a One Euro
+  filter alone and defaults to Off.
 - **Blink hold**, off by default: keeps a short blink closed long enough for other players to see it.
 - **Manual calibration** in the Baballonia style (a minimum and a maximum per value) for eyelids, widen, squint, pupils,
   gaze and the 45 mouth shapes. The eyes keep the runtime's automatic calibration underneath; the mouth uses the manual
   ranges by default.
-- **Any USB webcam as the mouth camera:** supports any standard UVC cameras, bulk or isochronous, in MJPEG, YUY2, UYVY, NV12 or
-  grey, with a resolution and frame rate picker (tested working with a GC0308 and Logitech C615 webcam).
+- **USB webcams as the mouth camera.** Babble already supports standard UVC cameras. This fork also handles MJPEG
+  with padding after the JPEG end marker or missing Huffman tables. It was tested with a GC0308 and a Logitech C615.
+  The Mouth page has all the camera settings, shows the measured frame rate and reports when another app has the camera.
 - **Any MJPEG stream over HTTP as the mouth camera:** supports Stream URL mode that reads any stream that carries JPEG frames, multipart or plain
   back-to-back JPEGs, chunked or not. If a stream requires a login that takes `username` and `password`, they can be configured under
   `sources.face` in `settings.json` (Stream parsing and login contributed by [grzesjam](https://github.com/grzesjam)).
@@ -39,10 +43,10 @@ based on Babble's V1.2 Release. It keeps Babble's models and outputs, and adds:
   so the module takes the mouth from Baballonia and the eyes from the headset.
 
 Updates come from this fork's releases. Its versions keep Babble's format, so the build and the updater accept them,
-with the release number in its own range: the hundreds are the Babble release it is based on, the last two digits the
-fork's build. V1.2 Release 101 is the first fork build on Babble's V1.2 Release, and V1.2 Release 201 would be the
-first on a Babble V1.2 Release 2. Official Babble releases never reach these numbers, and a fork release always counts
-as newer than the Babble release it is based on.
+with the release number in its own range. The hundreds give the Babble release it is based on, and the last two digits
+give the fork's build number. V1.4 Release 101 is the first fork build on Babble's V1.4 Release, and V1.4 Release 201
+would be the first on a Babble V1.4 Release 2. Official Babble releases never reach these numbers, and a fork release
+always counts as newer than the Babble release it is based on.
 
 ## Features
 
