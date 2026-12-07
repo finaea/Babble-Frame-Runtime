@@ -82,7 +82,6 @@ add_library(babble_core STATIC
     src/sink/steam_link.cpp
     src/sink/camera_stream_sink.cpp
     src/sink/record_sink.cpp
-    src/sink/eyecam_squint_sink.cpp
     src/sink/frame_preview_sink.cpp
     src/core/sha256.cpp
     src/platform/process.cpp
@@ -104,7 +103,6 @@ add_library(babble_core STATIC
     src/ui/vk_uploader.cpp
     src/ui/widgets.cpp
     src/ui/page_eyes.cpp
-    src/ui/page_squint.cpp
     src/ui/page_mouth.cpp
     src/ui/page_mouth_image.cpp
 )
@@ -137,22 +135,6 @@ target_link_libraries(babble_core PUBLIC pthread ${CMAKE_DL_LIBS}
     ${THIRD_PARTY}/openvr/lib/linuxarm64/libopenvr_api.so
     vulkan)
 
-# eyecam's squint engine is a Rust crate (eyecam_ffi over third_party/eyecam) that cargo builds into the build folder.
-find_program(CARGO cargo HINTS $ENV{CARGO_HOME}/bin $ENV{HOME}/.cargo/bin REQUIRED)
-set(EYECAM_FFI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/eyecam_ffi)
-set(EYECAM_FFI_TARGET_DIR ${CMAKE_CURRENT_BINARY_DIR}/cargo)
-set(EYECAM_FFI_LIB ${EYECAM_FFI_TARGET_DIR}/release/libeyecam_ffi.a)
-file(GLOB_RECURSE EYECAM_FFI_SOURCES CONFIGURE_DEPENDS ${EYECAM_FFI_DIR}/src/*.rs ${THIRD_PARTY}/eyecam/src/*.rs)
-add_custom_command(OUTPUT ${EYECAM_FFI_LIB}
-    COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${EYECAM_FFI_TARGET_DIR}
-            ${CARGO} build --release --locked --manifest-path ${EYECAM_FFI_DIR}/Cargo.toml
-    DEPENDS ${EYECAM_FFI_SOURCES} ${EYECAM_FFI_DIR}/Cargo.toml ${EYECAM_FFI_DIR}/Cargo.lock
-            ${THIRD_PARTY}/eyecam/Cargo.toml
-    COMMENT "Building eyecam_ffi with cargo" USES_TERMINAL VERBATIM)
-add_custom_target(eyecam_ffi DEPENDS ${EYECAM_FFI_LIB})
-add_dependencies(babble_core eyecam_ffi)
-target_link_libraries(babble_core PUBLIC ${EYECAM_FFI_LIB} pthread ${CMAKE_DL_LIBS} m)   # These are what Rust's std needs.
-
 if(BABBLE_ASAN)
     target_compile_options(babble_core PUBLIC -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(babble_core PUBLIC -fsanitize=address)
@@ -181,11 +163,6 @@ target_compile_definitions(dashboard_preview PRIVATE BABBLE_RESOURCES_DIR="${CMA
 add_executable(model_bench tools/model_bench.cpp)
 target_link_libraries(model_bench PRIVATE babble_core)
 set_target_properties(model_bench PROPERTIES BUILD_RPATH "${THIRD_PARTY}/openvr/lib/linuxarm64")
-
-# This tool replays a BFR eye dump through the eyecam_squint sink's engine path.
-add_executable(squint_replay tools/squint_replay.cpp)
-target_link_libraries(squint_replay PRIVATE babble_core)
-set_target_properties(squint_replay PROPERTIES BUILD_RPATH "${THIRD_PARTY}/openvr/lib/linuxarm64")
 
 # This tool packages a recorded dataset session by hand.
 add_executable(dataset_package tools/dataset_package.cpp)

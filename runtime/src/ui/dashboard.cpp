@@ -526,7 +526,7 @@ void Dashboard::run() {
                               a.dilation_ok != b.dilation_ok || std::fabs(a.dilation - b.dilation) > 0.005;
                 }
             }
-            // The Eyes, Squint and Mouth pages show live values and the preview at about 15 frames a second.
+            // The Eyes and Mouth pages show live values and the preview at about 15 frames a second.
             redraw |= view_.live_page() && mono_ns() - last_present_ns_ >= 66000000ull;
             // Show a new camera preview, at most about 15 times a second.
             if (view_.page() == DashboardView::Page::CameraOptions && options_.preview &&

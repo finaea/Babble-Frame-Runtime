@@ -197,8 +197,8 @@ struct Status {
 
 // A user setting that shows as a row of choices or as a switch, where id is its JSON pointer in the config.
 // The page that a setting shows on.
-// Eyelids, Gaze and Squint are the fork's Eyes and Squint pages.
-enum class ChoicePage { Settings, Eye, EyeSources, EyeModifiers, Mouth, Cameras, Diagnostics, Eyelids, Gaze, Squint };
+// Eyelids and Gaze are the tabs of the fork's Eyes page.
+enum class ChoicePage { Settings, Eye, EyeSources, EyeModifiers, Mouth, Cameras, Diagnostics, Eyelids, Gaze };
 
 struct Choice {
     std::string id, label, hint, unit;
@@ -222,10 +222,10 @@ struct Point {
 class DashboardView {
 public:
     static constexpr int kWidth = 1200, kHeight = 750, kThumb = 128;
-    // Mouth draws the fork's Mouth page, and Eyes, Squint and Resolution are the fork's pages.
+    // Mouth draws the fork's Mouth page, and Eyes and Resolution are the fork's pages.
     enum class Page {
         Home, Settings, Cameras, Diagnostics, Outputs, Eye, EyeSources, EyeModifiers, Mouth, CameraOptions,
-        CameraResolution, Eyes, Squint, Resolution
+        CameraResolution, Eyes, Resolution
     };
 
     bool load_fonts(const std::filesystem::path &dir);   // Loads NotoSans-Regular.ttf and NotoSans-Medium.ttf.
@@ -251,7 +251,7 @@ public:
         enum class CaptureAction { None, Primary, Remove } capture = CaptureAction::None;
         // True if the user clicked the update pill, and the update state sets what the click does.
         bool update = false;
-        // Settings from the Eyes, Squint, Mouth and Resolution pages, as pairs of JSON pointer and new value.
+        // Settings from the Eyes, Mouth and Resolution pages, as pairs of JSON pointer and new value.
         std::vector<std::pair<std::string, nlohmann::json>> changes;
         // A choice on the Outputs page as a setting id and the new value as JSON text.
         std::optional<std::pair<std::string, std::string>> output_setting;
@@ -273,10 +273,8 @@ public:
     const std::string &options_camera() const { return options_camera_; }
     void set_options_camera(const std::string &id) { options_camera_ = id; }
 
-    // The Eyes, Squint, Mouth and Resolution pages draw live data, which the caller sets before each render.
-    bool live_page() const {
-        return page_ == Page::Eyes || page_ == Page::Squint || page_ == Page::Mouth || page_ == Page::Resolution;
-    }
+    // The Eyes, Mouth and Resolution pages draw live data, which the caller sets before each render.
+    bool live_page() const { return page_ == Page::Eyes || page_ == Page::Mouth || page_ == Page::Resolution; }
     void set_page_data(PageData d) { fork_.data = std::move(d); }
     // The Image tab of the Mouth page shows the model input, which the runtime copies only while this is true.
     bool mouth_image_tab() const { return page_ == Page::Mouth && fork_.mouth_tab == 1; }
@@ -346,7 +344,6 @@ private:
 
     // The pages that the fork adds, in ui/page_*.cpp, and their widgets, in ui/widgets.cpp.
     void render_eyes(Canvas &c, const std::vector<Choice> &choices);
-    void render_squint(Canvas &c, const std::vector<Choice> &choices);
     void render_mouth(Canvas &c, const Status &s);
     void render_resolution(Canvas &c, const Status &s);   // The modes of the USB mouth camera.
     void render_mouth_image(Canvas &c);   // The Image tab: brightness, tilt and the model input.

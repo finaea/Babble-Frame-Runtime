@@ -219,8 +219,6 @@ void DashboardView::render(Canvas &c, const Status &status, const std::vector<Ch
         render_diagnostics(c, choices, status);
     } else if (page_ == Page::Eyes) {
         render_eyes(c, choices);
-    } else if (page_ == Page::Squint) {
-        render_squint(c, choices);
     } else if (page_ == Page::Mouth) {
         // The fork's Mouth page replaces render_mouth_page, which still shows for the headset cameras of a dev build.
         if (status.mouth_source_selectable && status.mouth_source != "usb")
@@ -600,7 +598,7 @@ void DashboardView::render_eye_page(Canvas &c, const std::vector<Choice> &choice
     const std::string modifiers = page_summary(choices, ChoicePage::EyeModifiers);
     const size_t rows = size_t(std::count_if(choices.begin(), choices.end(),
                                              [](const Choice &ch) { return ch.page == ChoicePage::Eye; })) +
-                        !sources.empty() + !modifiers.empty() + 2;   // The fork's Eyes and Squint pages.
+                        !sources.empty() + !modifiers.empty() + 1;   // The fork's Eyes page.
     const RowLayout l = row_layout(c, rows, 130);
     float y = render_choice_rows(c, l.top, l.row_h, choices, ChoicePage::Eye, s);
     if (!sources.empty()) {
@@ -615,10 +613,6 @@ void DashboardView::render_eye_page(Canvas &c, const std::vector<Choice> &choice
     render_link_row(c, y, l.row_h, Icon::Eye, "Eyelids & Gaze",
                     "Manual ranges" + (lids.empty() ? "" : "  \u00b7  " + lids), Hit::Fork);
     hits_.back().text = "page:eyes";
-    y += l.row_h;
-    const std::string squint = page_summary(choices, ChoicePage::Squint);
-    render_link_row(c, y, l.row_h, Icon::Eye, "Squint", squint.empty() ? "Squint calibration" : squint, Hit::Fork);
-    hits_.back().text = "page:squint";
 }
 
 void DashboardView::render_choice_page(Canvas &c, const char *title, const std::vector<Choice> &choices,
@@ -1273,7 +1267,7 @@ DashboardView::ClickResult DashboardView::click(Point p) {
         case Hit::Back:
             restart_armed_until_ns_ = 0;
             page_ = page_ == Page::EyeSources || page_ == Page::EyeModifiers ? Page::Eye
-                    : page_ == Page::Eyes || page_ == Page::Squint ? Page::Eye
+                    : page_ == Page::Eyes ? Page::Eye
                     : page_ == Page::CameraResolution ? Page::CameraOptions
                     : page_ == Page::CameraOptions  ? Page::Cameras
                     : page_ == Page::Cameras || page_ == Page::Resolution ? Page::Mouth

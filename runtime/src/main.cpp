@@ -267,9 +267,8 @@ std::vector<ui::Choice> dashboard_choices(const json &cfg) {
                  : page == "mouth"       ? ui::ChoicePage::Mouth
                  : page == "cameras"     ? ui::ChoicePage::Cameras
                  : page == "diagnostics" ? ui::ChoicePage::Diagnostics
-                 : page == "eyelids"     ? ui::ChoicePage::Eyelids   // The fork's Eyes and Squint pages.
+                 : page == "eyelids"     ? ui::ChoicePage::Eyelids   // The fork's Eyes page.
                  : page == "gaze"        ? ui::ChoicePage::Gaze
-                 : page == "squint"      ? ui::ChoicePage::Squint
                                          : ui::ChoicePage::Settings;
         c.option_labels = row.value("labels", std::vector<std::string>{});
         try {
@@ -417,18 +416,8 @@ int main(int argc, char **argv) {
         return c;
     };
     auto sink_deps = [&](const std::string &name) {
-        return SinkDeps{name, threads, state, stats, BABBLE_VERSION_DISPLAY, BABBLE_PROFILE_NAME, &eye_server};
+        return SinkDeps{name, threads, state, stats, BABBLE_VERSION_DISPLAY, BABBLE_PROFILE_NAME};
     };
-    // The eye pipeline's squint_source says who sends LeftEyeSquint / RightEyeSquint: the eye model ("model") or eyecam's
-    // engine in the eyecam_squint sink ("eyecam"). Both use the same signals, so the sink only runs for "eyecam", and its
-    // own saved "active" is ignored.
-    auto squint_from_eyecam = [&] {
-        return section(section(cfg, "pipelines"), "eye").value("squint_source", "model") == "eyecam";
-    };
-    if (cfg.contains("sinks") && cfg["sinks"].is_object())
-        for (auto &[name, s] : cfg["sinks"].items())
-            if (s.is_object() && s.value("type", "") == "eyecam_squint")
-                s["active"] = squint_from_eyecam();
     const json kcfg = cfg.value("sinks", json::object());
     for (auto it = kcfg.begin(); it != kcfg.end(); ++it) {
         if (!it.value().value("enabled", true)) {
@@ -823,25 +812,11 @@ int main(int argc, char **argv) {
             if (id == "/sources/face/mode" && applied)
                 p->set_option("source_mode", value);   // The face model skips its rotate and flip in USB mode.
         }
-        if (applied && id == "/pipelines/eye/squint_source") {
-            // The eyecam_squint sink follows the squint source (see squint_from_eyecam above).
-            const bool eyecam = value == "eyecam";
-            for (auto &k : sinks)
-                if (section(section(cfg, "sinks"), k.name.c_str()).value("type", "") == "eyecam_squint") {
-                    cfg["sinks"][k.name]["active"] = eyecam;
-                    k.sink->set_option("active", eyecam);
-                }
-        }
         for (auto &k : sinks) {
             const std::string prefix = "/sinks/" + k.name + "/";
             if (!id.starts_with(prefix))
                 continue;
             const std::string key = id.substr(prefix.size());
-            if (key == "active" && section(section(cfg, "sinks"), k.name.c_str()).value("type", "") == "eyecam_squint") {
-                // squint_source drives this sink, so the model and eyecam never both send Squint.
-                LOG.warn("settings: ignoring %s; set /pipelines/eye/squint_source instead", id.c_str());
-                return;
-            }
             if (k.sink->set_option(key, value)) {
                 applied = true;
             } else if (const json *opt = module_option(cfg["sinks"][k.name], key)) {
@@ -1243,8 +1218,7 @@ int main(int argc, char **argv) {
                                         apply_setting(ptr.to_string(), fresh[ptr], Origin::Reload);
                                 }
                             for (const char *id :
-                                 {"/pipelines/eye/openness_source", "/pipelines/eye/squint_source",
-                                  "/pipelines/gaze/gaze_source",
+                                 {"/pipelines/eye/openness_source", "/pipelines/gaze/gaze_source",
                                   "/pipelines/gaze/smoothing", "/dashboard/enabled",
                                   "/mouth_source", "/pc_address"}) {
                                 const json::json_pointer ptr(id);

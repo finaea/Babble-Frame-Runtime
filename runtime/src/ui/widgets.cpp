@@ -1,4 +1,4 @@
-// The widgets and the input handling of the Eyes, Squint calibration and Mouth pages.
+// The widgets and the input handling of the Eyes and Mouth pages.
 #include "ui/dashboard_view.h"
 
 #include "core/clock.h"
@@ -186,9 +186,9 @@ void DashboardView::render_choice_row(Canvas &c, float y, float row_h, size_t in
 void DashboardView::click_fork(const Hit &h, ClickResult &out, Point p) {
     const std::string &a = h.text;
     out.redraw = true;
-    if (a == "page:eyes" || a == "page:squint" || a == "page:mouth") {
+    if (a == "page:eyes" || a == "page:mouth") {
         restart_armed_until_ns_ = 0;
-        page_ = a == "page:eyes" ? Page::Eyes : a == "page:squint" ? Page::Squint : Page::Mouth;
+        page_ = a == "page:eyes" ? Page::Eyes : Page::Mouth;
     } else if (a == "tab:eyes") {
         fork_.eyes_tab = int(h.value);
     } else if (a == "tab:mouth") {
@@ -211,11 +211,6 @@ void DashboardView::click_fork(const Hit &h, ClickResult &out, Point p) {
             if (v != json::array({r.min, r.max}))
                 send(out, ptr, v);
         }
-    } else if (a == "squint:start") {
-        // A new positive token starts the routine; the wall-clock milliseconds never repeat, even after a restart.
-        send(out, "/sinks/squint/calibrate", int64_t(wall_ns() / 1'000'000ull));
-    } else if (a == "squint:cancel") {
-        send(out, "/sinks/squint/calibrate", 0);
     } else if (a.starts_with("range:")) {
         DragState &d = fork_.drag;
         d = {};

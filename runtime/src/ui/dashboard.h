@@ -53,7 +53,7 @@ public:
     // Call these functions from the main thread only.
     void set_status(const Status &s);
     void set_choice(const std::string &id, double value);
-    // Gives the Eyes, Squint and Mouth pages the current config for their ranges, modes and URL.
+    // Gives the Eyes and Mouth pages the current config for their ranges, modes and URL.
     void set_config(const nlohmann::json &cfg);
     // Selects the option of a text setting that has this value.
     void set_choice_text(const std::string &id, const std::string &value);
@@ -84,7 +84,7 @@ private:
     void present();
     // Reads the eye panel values from ExpressionState and changes the gaze to degrees.
     std::array<EyeReading, 2> read_eyes() const;
-    // Reads the config, the signals and the preview frame for the Eyes, Squint and Mouth pages.
+    // Reads the config, the signals and the preview frame for the Eyes and Mouth pages.
     PageData read_page_data();
     // The number of signals for each eye.
     static constexpr int kPerEye = 9;

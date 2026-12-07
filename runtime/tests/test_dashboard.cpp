@@ -798,13 +798,13 @@ TEST_CASE("the Resolution page of a serial board only shows its fixed mode and s
         }
 }
 
-TEST_CASE("the eye page opens Eyelids & Gaze and Squint, and back returns to it") {
+TEST_CASE("the eye page opens Eyelids & Gaze, and back returns to it") {
     DashboardView view;
     REQUIRE(view.load_fonts(kFonts));
     Canvas c(DashboardView::kWidth, DashboardView::kHeight);
     Status s{true, Worn::Yes, on(Health::Working, 120), on(Health::Working, 90)};
     const auto choices = rates();
-    for (auto want : {DashboardView::Page::Eyes, DashboardView::Page::Squint}) {
+    for (auto want : {DashboardView::Page::Eyes}) {
         bool opened = false;
         for (float y = 130; y < 700 && !opened; y += 10) {
             view.set_page(DashboardView::Page::Eye);

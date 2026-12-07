@@ -281,11 +281,11 @@ int main(int argc, char **argv) {
             "sources": {"face": {"mode": "url", "url": "http://127.0.0.1:8082/"}},
             "pipelines": {
                 "eye": {"ranges": {"LeftEyeLid": [0.1, 0.9], "RightEyeLid": [0, 0.85], "LeftEyeWiden": [0.2, 1],
-                                   "RightEyeWiden": [0, 1], "LeftEyeDilation": [0, 1], "RightEyeDilation": [0.3, 0.7]}},
+                                   "RightEyeWiden": [0, 1], "LeftEyeSquint": [0.15, 0.9], "RightEyeSquint": [0, 1],
+                                   "LeftEyeDilation": [0, 1], "RightEyeDilation": [0.3, 0.7]}},
                 "gaze": {"ranges": {"LeftEyeX": [-0.8, 0.8], "RightEyeX": [-1, 1], "LeftEyeY": [-0.6, 1], "RightEyeY": [-1, 1]}},
                 "face": {"roi": [40, 30, 160, 160], "rotate": 0, "flip": "none",
-                         "calibration": {"mode": "manual", "ranges": {"jawOpen": [0.05, 0.8], "mouthSmileLeft": [0.1, 0.7]}}}},
-            "sinks": {"squint": {"ranges": {"LeftEyeSquint": [0.15, 0.9], "RightEyeSquint": [0, 1]}}}
+                         "calibration": {"mode": "manual", "ranges": {"jawOpen": [0.05, 0.8], "mouthSmileLeft": [0.1, 0.7]}}}}
         })"));
         std::map<std::string, LiveSignal> live;
         for (const auto &[name, v] : std::initializer_list<std::pair<const char *, float>>{
@@ -314,10 +314,6 @@ int main(int argc, char **argv) {
         fork_choices.push_back({"/pipelines/eye/blink_hold_ms", "Blink Hold",
                                 "Keeps a blink closed long enough for other players to see it. Your mirror doesn't need it.",
                                 "ms", {0, 50, 100, 150}, 0, false, ChoicePage::Eyelids, {"Off", "50", "100", "150"}});
-        fork_choices.push_back({"/pipelines/eye/squint_source", "Squint Source",
-                                "Babble model uses the eye model's own squint. Eyecam runs eyecam's engine, which needs "
-                                "the calibration above once.",
-                                "", {0, 1}, 0, false, ChoicePage::Squint, {"Babble model", "Eyecam"}, {"model", "eyecam"}});
 
         view.set_page(DashboardView::Page::Eye);
         view.render(c, release, fork_choices, std::nullopt);
@@ -330,26 +326,6 @@ int main(int argc, char **argv) {
         view.click({1060, 76});   // The Gaze tab.
         view.render(c, tracking, fork_choices, std::nullopt);
         save(c, "eyes_gaze");
-
-        view.set_page(DashboardView::Page::Squint);
-        using LS = std::map<std::string, LiveSignal>;
-        const std::pair<const char *, LS> squint_states[] = {
-            {"squint_no_engine", {}},
-            {"squint_learning", {{"_SquintCalState", {0, true}}}},
-            {"squint_imported", {{"_SquintCalState", {0, true}}, {"_SquintReady", {1, true}},
-                                 {"_SquintCalibrated", {1, true}}, {"_SquintCalImported", {1, true}}}},
-            {"squint_running", {{"_SquintCalState", {1, true}}, {"_SquintCalStep", {4, true}},
-                                {"_SquintCalSecondsLeft", {3.4f, true}}}},
-            {"squint_fitting", {{"_SquintCalState", {2, true}}}},
-            {"squint_done", {{"_SquintCalState", {3, true}}, {"_SquintReady", {1, true}}, {"_SquintCalibrated", {1, true}},
-                             {"_LeftEyeSquintFsq", {-0.31f, true}}, {"_RightEyeSquintFsq", {-0.27f, true}}}},
-            {"squint_failed", {{"_SquintCalState", {4, true}}, {"_SquintReady", {1, true}}, {"_SquintCalFail", {2, true}}}},
-        };
-        for (const auto &[name, sig] : squint_states) {
-            view.set_page_data(data(sig));
-            view.render(c, tracking, fork_choices, std::nullopt);
-            save(c, name);
-        }
 
         view.set_page(DashboardView::Page::Mouth);
         view.set_page_data(data({}, true));

@@ -69,10 +69,6 @@
     "net": {
       "cpus": [0],
       "nice": 10
-    },
-    "squint": {
-      "cpus": [4],
-      "nice": 5
     }
   },
   "sources": {
@@ -181,7 +177,6 @@
       "combine_widen": true,
       "combine_dilation": true,
       "combine_squint": true,
-      "squint_source": "model",
       "blink_hold_ms": 0,
       "ranges": {
         "LeftEyeLid": [0, 1], "RightEyeLid": [0, 1],
@@ -308,16 +303,6 @@
       "port": 9000,
       "steam_link_log": "",
       "max_rate_hz": 0
-    },
-    "squint": {
-      "type": "eyecam_squint",
-      "enabled": true,
-      "thread": "squint",
-      "active": false,
-      "max_hz": 45,
-      "calib_file": "eyecam_calib.json",
-      "import_from": "~/.config/eyecam/calib.json",
-      "ranges": { "LeftEyeSquint": [0, 1], "RightEyeSquint": [0, 1] }
     },
     "preview": {
       "type": "frame_preview",
@@ -446,14 +431,6 @@
         "unit": "ms",
         "options": [0, 50, 100, 150],
         "labels": ["Off", "50", "100", "150"]
-      },
-      {
-        "id": "/pipelines/eye/squint_source",
-        "page": "squint",
-        "label": "Squint Source",
-        "hint": "Babble model uses the eye model's own squint. Eyecam runs eyecam's engine, which needs the calibration above once.",
-        "options": ["model", "eyecam"],
-        "labels": ["Babble model", "Eyecam"]
       },
       {
         "id": "/pipelines/eye/openness_source",

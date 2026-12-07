@@ -72,8 +72,6 @@ private:
     std::array<SignalId, 3> left_ids_{}, right_ids_{};   // The order is Lid, Widen, Dilation.
     std::array<SignalId, 2> squint_ids_{};               // LeftEyeSquint and RightEyeSquint, if the kit has the head.
     std::array<SignalId, 2> squint_pre_ids_{};           // The Squint values before the manual ranges.
-    // squint_source: true is "model" (this pipeline sends Squint), false is "eyecam" (the eyecam_squint sink does).
-    std::atomic<bool> model_squint_{true};
     SignalId left_raw_id_ = 0, right_raw_id_ = 0;        // These debug signals are not sent.
     std::array<SignalId, 6> cal_ids_{};   // These debug signals show the neutral, wide and closed values of each eye.
 
@@ -83,7 +81,7 @@ private:
     std::atomic<double> blink_hold_ms_{0};
     std::mutex range_mutex_;
     std::array<std::array<ManualRange, 3>, 2> ranges_{};   // These are [Left, Right][Lid, Widen, Dilation].
-    std::array<ManualRange, 2> squint_ranges_{};            // [Left, Right] Squint, used with squint_source "model".
+    std::array<ManualRange, 2> squint_ranges_{};            // [Left, Right] Squint.
     std::array<SignalId, 3> left_pre_ids_{}, right_pre_ids_{};   // These are the values before the manual ranges.
 };
 

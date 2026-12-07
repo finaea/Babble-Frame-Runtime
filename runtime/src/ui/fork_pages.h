@@ -1,6 +1,6 @@
 #pragma once
 
-// The state of the Eyes, Squint calibration and Mouth pages of the Babble tab, which the fork adds.
+// The state of the Eyes and Mouth pages of the Babble tab, which the fork adds.
 #include "sink/frame_preview_sink.h"
 #include "ui/canvas.h"
 

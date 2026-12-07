@@ -82,11 +82,9 @@ bool BabbleEye::init() {
         squint_pre_ids_[0] = deps_.state.add_signal("_LeftEyeSquintPre");
         squint_pre_ids_[1] = deps_.state.add_signal("_RightEyeSquintPre");
     }
-    for (const char *key : {"blink_hold_ms", "ranges", "squint_source"})
+    for (const char *key : {"blink_hold_ms", "ranges"})
         if (cfg_.contains(key) && !set_eye_option(key, cfg_[key]))
             LOG.warn("pipeline %s: ignoring %s = %s", name_.c_str(), key, cfg_[key].dump().c_str());
-    if (model_squint_ && !kit_->has_squint())
-        LOG.warn("pipeline %s: squint_source is model, but this eye model has no Squint head", name_.c_str());
     // The lid value before calibration is for the debug overlay.
     left_raw_id_ = deps_.state.add_signal("_LeftEyeLidRaw");
     right_raw_id_ = deps_.state.add_signal("_RightEyeLidRaw");
@@ -179,15 +177,6 @@ bool BabbleEye::set_eye_option(const std::string &key, const nlohmann::json &val
         blink_hold_ms_ = value.get<double>();
         return true;
     }
-    if (key == "squint_source") {
-        // "model" sends the eye model's Squint head; "eyecam" leaves Squint to the eyecam_squint sink.
-        if (!value.is_string() || (value != "model" && value != "eyecam"))
-            return false;
-        const bool model = value == "model";
-        if (model != model_squint_.exchange(model))
-            LOG.info("pipeline %s: squint from %s", name_.c_str(), model ? "the eye model" : "eyecam");
-        return true;
-    }
     const char *names[3] = {"Lid", "Widen", "Dilation"};
     auto set_range = [&](const std::string &signal, const nlohmann::json &v) {
         for (int side = 0; side < 2; side++) {
@@ -211,7 +200,7 @@ bool BabbleEye::set_eye_option(const std::string &key, const nlohmann::json &val
 }
 
 bool BabbleEye::set_option(const std::string &key, const nlohmann::json &value) {
-    if (key == "blink_hold_ms" || key.starts_with("ranges") || key == "squint_source")
+    if (key == "blink_hold_ms" || key.starts_with("ranges"))
         return set_eye_option(key, value);
     if ((key == "combine_widen" || key == "combine_dilation" || key == "combine_squint") && value.is_boolean()) {
         auto &flag = key == "combine_widen" ? combine_widen_ : key == "combine_dilation" ? combine_dilation_ : combine_squint_;
@@ -245,7 +234,7 @@ std::vector<std::pair<SignalId, Signal>> BabbleEye::neutral(uint64_t now) const 
     // Send open, relaxed eyes (the VRCFT defaults) and keep the last dilation value.
     std::vector<std::pair<SignalId, Signal>> out = {{left_ids_[0], {1.0f, 0.0f, now}}, {left_ids_[1], {0.0f, 0.0f, now}},
                                                     {right_ids_[0], {1.0f, 0.0f, now}}, {right_ids_[1], {0.0f, 0.0f, now}}};
-    if (kit_ && kit_->has_squint() && model_squint_.load(std::memory_order_relaxed))
+    if (kit_ && kit_->has_squint())
         for (SignalId id : squint_ids_)
             out.push_back({id, {0.0f, 0.0f, now}});
     return out;
@@ -387,8 +376,7 @@ void BabbleEye::process(const StereoFrame &sf) {
     };
     emit(left_ids_, left_pre_ids_, ranges[0], left);
     emit(right_ids_, right_pre_ids_, ranges[1], right);
-    // With squint_source "eyecam" the eyecam_squint sink sends these same signals, so the model stays quiet.
-    if (kit_->has_squint() && model_squint_.load(std::memory_order_relaxed)) {
+    if (kit_->has_squint()) {
         const int side[2] = {left, right};
         for (int k = 0; k < 2; k++) {
             const float v = float(squint[side[k]]);
