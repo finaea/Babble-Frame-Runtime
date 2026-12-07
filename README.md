@@ -15,28 +15,19 @@ so a problem in the runtime never affects SteamVR.
 This is a fork of [Project-Babble/Babble-Frame-Runtime](https://github.com/Project-Babble/Babble-Frame-Runtime), currently
 based on Babble's V1.4 Release. It keeps Babble's models and outputs and adds the following features.
 
-**Gaze smoothing**
-
-Adds frameeyeosc's One Euro filter with a deadzone and holds gaze while the eyes are shut. Include more levels of adjustment including Off (Valve's raw gaze), Low (the default), Medium and High.
-
-**Blink hold**
-
-Off by default: keeps a short blink closed long enough for other players to see it.
-
-**Manual calibration**
-
-in the Baballonia style (a minimum and a maximum per value) for eyelids, widen, squint, pupils, gaze and the 45 mouth shapes. The eyes keep the runtime's automatic calibration underneath; the mouth uses the manual ranges by default.
-
-**More USB webcams supports for mouth camera.**
-
-This fork also handles MJPEG with padding after the JPEG end marker or missing Huffman tables (desktop webcam requires this translation). It's tested working with a GC0308 and a Logitech C615.
-
-The Mouth page has all the camera settings, shows the measured frame rate and reports when another app has the camera.
-
-**Any MJPEG stream over HTTP as the mouth camera:**
-
-supports Stream URL mode that reads any stream that carries JPEG frames, multipart or plain back-to-back JPEGs, chunked or not. If a stream requires a login that takes `username` and `password`, they can be configured under `sources.face` in `settings.json` (Stream parsing and login contributed by [grzesjam](https://github.com/grzesjam)).
-
+- **Gaze smoothing:** adds frameeyeosc's One Euro filter with a deadzone and holds gaze while the eyes are shut.
+  Include more levels of adjustment including Off (Valve's raw gaze), Low (the default), Medium and High.
+- **Blink hold**, off by default: keeps a short blink closed long enough for other players to see it.
+- **Manual calibration** in the Baballonia style (a minimum and a maximum per value) for eyelids, widen, squint, pupils,
+  gaze and the 45 mouth shapes. The eyes keep the runtime's automatic calibration underneath; the mouth uses the manual
+  ranges by default.
+- **More USB webcams supports for mouth camera:** this fork also handles MJPEG with padding after the JPEG end marker
+  or missing Huffman tables (desktop webcam requires this translation). It's tested working with a GC0308 and a
+  Logitech C615. The Mouth page has all the camera settings, shows the measured frame rate and reports when another
+  app has the camera.
+- **Any MJPEG stream over HTTP as the mouth camera:** supports Stream URL mode that reads any stream that carries JPEG frames, multipart or plain
+  back-to-back JPEGs, chunked or not. If a stream requires a login that takes `username` and `password`, they can be configured under
+  `sources.face` in `settings.json` (Stream parsing and login contributed by [grzesjam](https://github.com/grzesjam)).
 - **Brightness and tilt** on the Mouth page's Image tab: brightness for a camera that is too dark or too bright, and a
   tilt of up to 45° either way for a camera that isn't square to the face. The tab shows exactly what the mouth model
   sees.
